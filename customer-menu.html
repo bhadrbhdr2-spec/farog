@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>فروج العياش — المنيو</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+  :root{
+    --bg: #100D0B;
+    --panel: #1C1613;
+    --panel-2: #241C18;
+    --line: #35281F;
+    --text: #F3EDE4;
+    --muted: #9C8E82;
+    --brand: #E07A2B;
+    --gold: #D9A441;
+    --ready: #33C77E;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);padding-bottom:110px;}
+  header{
+    padding:22px 20px 18px;background:var(--panel);border-bottom:1px solid var(--line);
+    text-align:center;position:sticky;top:0;z-index:10;
+  }
+  .brand-mark{
+    width:52px;height:52px;border-radius:16px;margin:0 auto 10px;
+    background:linear-gradient(135deg,var(--brand),var(--gold));
+    display:flex;align-items:center;justify-content:center;font-size:26px;
+  }
+  header h1{font-size:22px;font-weight:900;margin:0;}
+  header .sub{font-size:13px;color:var(--muted);margin-top:4px;font-weight:700;}
+  .table-badge{
+    display:inline-block;margin-top:10px;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--gold);padding:6px 16px;border-radius:20px;font-weight:800;font-size:13px;
+  }
+
+  main{max-width:640px;margin:0 auto;padding:16px;}
+  .cat{font-size:14px;font-weight:900;color:var(--gold);margin:20px 4px 10px;text-transform:uppercase;letter-spacing:.5px;}
+  .menu-list{display:flex;flex-direction:column;gap:10px;}
+  .menu-item{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;
+  }
+  .mi-info{flex:1;}
+  .mi-name{font-weight:800;font-size:15px;}
+  .mi-price{color:var(--gold);font-size:13px;font-weight:800;margin-top:3px;}
+  .mi-controls{display:flex;align-items:center;gap:10px;}
+  .mi-controls button{
+    width:34px;height:34px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--text);font-size:18px;cursor:pointer;font-weight:800;
+  }
+  .mi-controls .add-btn{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .mi-qty{min-width:18px;text-align:center;font-weight:900;font-size:15px;}
+
+  .cart-bar{
+    position:fixed;bottom:0;left:0;right:0;background:var(--brand);
+    padding:14px 18px;display:none;align-items:center;justify-content:space-between;
+    box-shadow:0 -6px 20px rgba(0,0,0,.35);z-index:20;
+  }
+  .cart-bar.show{display:flex;}
+  .cart-bar .cb-left{color:#fff;font-weight:800;font-size:14px;}
+  .cart-bar .cb-total{font-size:17px;font-weight:900;}
+  .cart-bar button{
+    background:#fff;color:var(--brand);border:none;border-radius:10px;
+    padding:12px 20px;font-family:inherit;font-weight:900;font-size:15px;cursor:pointer;
+  }
+
+  .sheet-backdrop{
+    position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:30;
+  }
+  .sheet-backdrop.show{display:block;}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;background:var(--panel);
+    border-radius:20px 20px 0 0;padding:20px;max-height:80vh;overflow-y:auto;z-index:31;
+    transform:translateY(100%);transition:transform .25s ease;
+  }
+  .sheet.show{transform:translateY(0);}
+  .sheet h3{margin:0 0 14px;font-size:17px;}
+  .sheet-line{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);}
+  .sheet-line:last-of-type{border-bottom:none;}
+  .sheet-total{display:flex;justify-content:space-between;font-weight:900;font-size:17px;color:var(--gold);padding:14px 0 4px;}
+  .sheet textarea{
+    width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--text);font-family:inherit;font-size:14px;margin-top:10px;resize:vertical;
+  }
+  .confirm-btn{
+    width:100%;margin-top:16px;padding:16px;border:none;border-radius:12px;
+    background:var(--brand);color:#fff;font-family:inherit;font-weight:900;font-size:16px;cursor:pointer;
+  }
+  .confirm-btn:disabled{background:var(--line);color:var(--muted);}
+
+  .success-screen{
+    position:fixed;inset:0;background:var(--bg);z-index:40;display:none;
+    flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;
+  }
+  .success-screen.show{display:flex;}
+  .success-screen .icon{font-size:60px;margin-bottom:14px;}
+  .success-screen h2{margin:0 0 8px;font-size:20px;}
+  .success-screen p{color:var(--muted);margin:0 0 26px;font-size:14px;}
+  .success-screen button{
+    background:var(--brand);color:#fff;border:none;padding:14px 28px;border-radius:12px;
+    font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand-mark">🔥</div>
+  <h1>فروج العياش</h1>
+  <div class="sub">دجاج عالفحم — اطلب مباشرة من هنا</div>
+  <div class="table-badge" id="tableBadge">طاولة —</div>
+</header>
+
+<main id="menuContainer"></main>
+
+<div class="cart-bar" id="cartBar">
+  <div class="cb-left">
+    <div id="cbCount">0 صنف</div>
+    <div class="cb-total" id="cbTotal">0 د.ع</div>
+  </div>
+  <button id="viewCartBtn">مراجعة الطلب</button>
+</div>
+
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<div class="sheet" id="sheet">
+  <h3>طلبك</h3>
+  <div id="sheetLines"></div>
+  <div class="sheet-total"><span>المجموع</span><span id="sheetTotalValue">0 د.ع</span></div>
+  <textarea id="notesInput" rows="2" placeholder="ملاحظات (اختياري) — مثال: بدون بصل"></textarea>
+  <button class="confirm-btn" id="confirmBtn">تأكيد وإرسال الطلب</button>
+</div>
+
+<div class="success-screen" id="successScreen">
+  <div class="icon">✅</div>
+  <h2>وصل طلبك للمطبخ!</h2>
+  <p id="successNote">جاري التحضير — راح يوصلك قريباً</p>
+  <button id="newOrderBtn">طلب إضافي</button>
+</div>
+
+<script>
+const MENU = [
+  {cat:"فروج عالفحم", items:[
+    {name:"فروج مشوي عالفحم", price:16000},
+    {name:"نصف فروج مشوي عالفحم", price:9000},
+    {name:"فروج مشوي عالفحم مع تمن", price:18000},
+    {name:"نصف فروج مشوي عالفحم مع تمن", price:10000},
+    {name:"وجبة أجنحة", price:8000},
+    {name:"درامستيك عصا الطبل", price:8000},
+    {name:"صحن ريزو", price:5000},
+    {name:"رز", price:2000},
+  ]},
+  {cat:"ساندويش", items:[
+    {name:"سندويش دجاج كبير", price:6000},
+    {name:"سندويش دجاج صغير", price:3500},
+    {name:"وجبة سندويش دجاج كبير", price:8000},
+  ]},
+  {cat:"دايت", items:[
+    {name:"وجبة دايت", price:9000},
+    {name:"سندويش دايت + بيبسي دايت", price:8000},
+  ]},
+  {cat:"مقبلات وسلطات", items:[
+    {name:"صحن بطاطا كبير", price:4000},
+    {name:"صحن بطاطا صغير", price:2000},
+    {name:"فتوش", price:5000},
+    {name:"تبولة", price:4000},
+    {name:"صحن حمص", price:4000},
+    {name:"سلطة سيزر", price:5000},
+    {name:"متبل باذنجان", price:4000},
+    {name:"ورق عنب", price:5000},
+    {name:"جاجيك", price:4000},
+    {name:"صحن مشكل", price:5000},
+    {name:"علبة ثوم", price:500},
+    {name:"علبة حر", price:1000},
+    {name:"سرفيس (كبس+ثوم+حر)", price:2000},
+  ]},
+  {cat:"مشروبات", items:[
+    {name:"مشروبات غازية", price:500},
+    {name:"مياه صغير", price:500},
+    {name:"لبن", price:500},
+    {name:"شاي", price:500},
+    {name:"لبن فخار", price:1000},
+    {name:"بيبسي ماكينة", price:1000},
+  ]},
+];
+
+let cart = {};
+let db = null;
+let ordersRef = null;
+
+// ---------- Table number from QR URL (?table=4) ----------
+const params = new URLSearchParams(window.location.search);
+const tableNumber = params.get('table') || 'بدون رقم';
+document.getElementById('tableBadge').textContent = 'طاولة ' + tableNumber;
+
+// ---------- Render menu ----------
+const menuContainer = document.getElementById('menuContainer');
+MENU.forEach(section=>{
+  const catEl = document.createElement('div');
+  catEl.className = 'cat';
+  catEl.textContent = section.cat;
+  menuContainer.appendChild(catEl);
+
+  const listEl = document.createElement('div');
+  listEl.className = 'menu-list';
+  section.items.forEach(item=>{
+    const row = document.createElement('div');
+    row.className = 'menu-item';
+    row.innerHTML = `
+      <div class="mi-info">
+        <div class="mi-name">${item.name}</div>
+        <div class="mi-price">${item.price.toLocaleString('en-US')} د.ع</div>
+      </div>
+      <div class="mi-controls" data-name="${item.name}" data-price="${item.price}">
+        <button class="dec-btn">−</button>
+        <span class="mi-qty">0</span>
+        <button class="add-btn">+</button>
+      </div>
+    `;
+    listEl.appendChild(row);
+  });
+  menuContainer.appendChild(listEl);
+});
+
+menuContainer.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  const controls = btn.closest('.mi-controls');
+  const name = controls.dataset.name;
+  const price = Number(controls.dataset.price);
+  if(!cart[name]) cart[name] = {qty:0, price};
+
+  if(btn.classList.contains('add-btn')) cart[name].qty++;
+  else cart[name].qty = Math.max(0, cart[name].qty-1);
+
+  controls.querySelector('.mi-qty').textContent = cart[name].qty;
+  updateCartBar();
+});
+
+function updateCartBar(){
+  const names = Object.keys(cart).filter(n=>cart[n].qty>0);
+  const bar = document.getElementById('cartBar');
+  if(names.length === 0){ bar.classList.remove('show'); return; }
+  bar.classList.add('show');
+  let count = 0, total = 0;
+  names.forEach(n=>{ count += cart[n].qty; total += cart[n].qty * cart[n].price; });
+  document.getElementById('cbCount').textContent = count + ' صنف';
+  document.getElementById('cbTotal').textContent = total.toLocaleString('en-US') + ' د.ع';
+}
+
+// ---------- Cart sheet ----------
+const sheet = document.getElementById('sheet');
+const sheetBackdrop = document.getElementById('sheetBackdrop');
+
+function openSheet(){
+  const names = Object.keys(cart).filter(n=>cart[n].qty>0);
+  const wrap = document.getElementById('sheetLines');
+  let total = 0;
+  wrap.innerHTML = names.map(name=>{
+    const line = cart[name];
+    total += line.qty * line.price;
+    return `<div class="sheet-line"><span>${name} ×${line.qty}</span><span>${(line.qty*line.price).toLocaleString('en-US')} د.ع</span></div>`;
+  }).join('');
+  document.getElementById('sheetTotalValue').textContent = total.toLocaleString('en-US') + ' د.ع';
+  sheet.classList.add('show');
+  sheetBackdrop.classList.add('show');
+}
+function closeSheet(){
+  sheet.classList.remove('show');
+  sheetBackdrop.classList.remove('show');
+}
+document.getElementById('viewCartBtn').addEventListener('click', openSheet);
+sheetBackdrop.addEventListener('click', closeSheet);
+
+document.getElementById('confirmBtn').addEventListener('click', async ()=>{
+  const items = Object.keys(cart).filter(n=>cart[n].qty>0)
+    .map(n=>({name:n, qty:cart[n].qty, price:cart[n].price}));
+  if(items.length === 0) return;
+  const total = items.reduce((s,i)=> s + i.qty*i.price, 0);
+  const notes = document.getElementById('notesInput').value.trim();
+
+  const confirmBtn = document.getElementById('confirmBtn');
+  confirmBtn.disabled = true; confirmBtn.textContent = 'جارٍ الإرسال...';
+
+  if(!ordersRef){
+    alert('تعذر الاتصال بالمطعم حالياً. تأكد من اتصال الإنترنت وحاول مرة أخرى.');
+    confirmBtn.disabled = false; confirmBtn.textContent = 'تأكيد وإرسال الطلب';
+    return;
+  }
+
+  try{
+    await ordersRef.add({
+      table: 'طاولة ' + tableNumber,
+      items, notes, total,
+      status: 'new',
+      source: 'customer',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    cart = {};
+    document.querySelectorAll('.mi-qty').forEach(el=> el.textContent = '0');
+    updateCartBar();
+    document.getElementById('notesInput').value = '';
+    closeSheet();
+    document.getElementById('successScreen').classList.add('show');
+  }catch(err){
+    alert('تعذر إرسال الطلب: ' + err.message);
+  }finally{
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = 'تأكيد وإرسال الطلب';
+  }
+});
+
+document.getElementById('newOrderBtn').addEventListener('click', ()=>{
+  document.getElementById('successScreen').classList.remove('show');
+});
+
+// ---------- Firebase (isolated so a failure never breaks menu browsing) ----------
+try{
+  const firebaseConfig = {
+    apiKey: "AIzaSyDJZIGKSlfvSeDaAPD0xafX4WpHBGwdmHg",
+    authDomain: "farog-425f5.firebaseapp.com",
+    projectId: "farog-425f5",
+    storageBucket: "farog-425f5.firebasestorage.app",
+    messagingSenderId: "67253675940",
+    appId: "1:67253675940:web:8b16aba7d07108017c0331"
+  };
+  if(typeof firebase !== 'undefined'){
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    ordersRef = db.collection('orders');
+  }
+}catch(err){
+  console.error(err);
+}
+</script>
+</body>
+</html>
