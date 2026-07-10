@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>فروج العياش — لوحة الطلبات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+  :root{
+    --bg: #100D0B;
+    --panel: #1C1613;
+    --panel-2: #241C18;
+    --line: #35281F;
+    --text: #F3EDE4;
+    --muted: #9C8E82;
+    --brand: #E07A2B;
+    --gold: #D9A441;
+    --new: #E8483C;
+    --cooking: #F0A83C;
+    --ready: #33C77E;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);}
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:10;flex-wrap:wrap;gap:10px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand-mark{
+    width:34px;height:34px;border-radius:9px;
+    background:linear-gradient(135deg,var(--brand),var(--gold));
+    display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;
+  }
+  header h1{font-size:17px;font-weight:900;margin:0;letter-spacing:.3px;}
+  header .sub{font-size:11px;color:var(--muted);font-weight:700;}
+  .tabs{display:flex;gap:8px;}
+  .tab{
+    padding:10px 18px;border-radius:10px;border:1px solid var(--line);
+    background:transparent;color:var(--muted);font-family:inherit;font-weight:700;
+    font-size:14px;cursor:pointer;transition:.15s;
+  }
+  .tab.active{background:var(--brand);color:#fff;border-color:var(--brand);}
+  #connStatus{font-size:11px;padding:4px 10px;border-radius:20px;font-weight:800;}
+  .conn-ok{background:rgba(51,199,126,.15);color:var(--ready);}
+  .conn-bad{background:rgba(232,72,60,.15);color:var(--new);}
+  .conn-wait{background:rgba(217,164,65,.15);color:var(--gold);}
+
+  #cashier{padding:16px;max-width:900px;margin:0 auto;}
+  .row{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+  .field{flex:1;min-width:140px;}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:700;}
+  .field input, .field textarea{
+    width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--text);font-family:inherit;font-size:15px;
+  }
+  .cat{font-size:13px;font-weight:900;color:var(--gold);margin:16px 0 8px;text-transform:uppercase;letter-spacing:.5px;}
+  .menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+  .menu-item{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:12px 10px;text-align:center;cursor:pointer;font-weight:700;font-size:14px;
+    transition:.12s;user-select:none;position:relative;
+  }
+  .menu-item .price{display:block;color:var(--gold);font-size:12px;margin-top:4px;font-weight:800;}
+  .menu-item:active{transform:scale(.96);}
+  .menu-item:hover{border-color:var(--brand);}
+  .menu-item .badge{
+    position:absolute;top:-8px;left:-8px;background:var(--brand);color:#fff;
+    width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:900;
+    display:none;align-items:center;justify-content:center;
+  }
+  .cart{
+    margin-top:20px;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:14px;
+  }
+  .cart h3{margin:0 0 10px;font-size:15px;}
+  .cart-line{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .cart-line:last-child{border-bottom:none;}
+  .qty-btns{display:flex;gap:6px;align-items:center;}
+  .qty-btns button{
+    width:26px;height:26px;border-radius:6px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--text);cursor:pointer;font-size:14px;
+  }
+  .empty-cart{color:var(--muted);font-size:14px;text-align:center;padding:10px 0;}
+  .cart-total{display:flex;justify-content:space-between;padding:10px 0 0;font-weight:900;font-size:16px;color:var(--gold);}
+  .send-btn{
+    width:100%;margin-top:14px;padding:16px;border:none;border-radius:12px;
+    background:var(--brand);color:#fff;font-family:inherit;font-weight:900;
+    font-size:16px;cursor:pointer;
+  }
+  .send-btn:disabled{background:var(--line);color:var(--muted);cursor:not-allowed;}
+  .toast{
+    position:fixed;bottom:20px;right:20px;left:20px;max-width:400px;margin:0 auto;
+    background:var(--ready);color:#06210F;padding:14px 18px;border-radius:12px;
+    font-weight:800;text-align:center;display:none;z-index:50;
+  }
+
+  #kitchen{padding:18px;}
+  .kitchen-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+  .clear-btn{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--muted);
+    padding:8px 14px;border-radius:8px;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;
+  }
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  .col-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-weight:900;font-size:16px;}
+  .dot{width:12px;height:12px;border-radius:50%;}
+  .col-new .dot{background:var(--new);} .col-cooking .dot{background:var(--cooking);} .col-ready .dot{background:var(--ready);}
+  .col-count{background:var(--panel-2);border-radius:20px;padding:2px 10px;font-size:13px;color:var(--muted);}
+  .cards{display:flex;flex-direction:column;gap:12px;}
+  .order-card{
+    background:var(--panel);border-radius:14px;padding:16px;border-right:6px solid var(--muted);
+  }
+  .order-card.new{border-color:var(--new);}
+  .order-card.cooking{border-color:var(--cooking);}
+  .order-card.ready{border-color:var(--ready);}
+  .oc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+  .oc-table{font-size:22px;font-weight:900;}
+  .oc-timer{font-size:13px;font-weight:800;padding:4px 10px;border-radius:20px;background:var(--panel-2);}
+  .oc-items{list-style:none;margin:0 0 10px;padding:0;font-size:15px;line-height:1.9;}
+  .oc-items li{display:flex;justify-content:space-between;}
+  .oc-notes{font-size:13px;color:var(--muted);background:var(--panel-2);border-radius:8px;padding:8px 10px;margin-bottom:12px;}
+  .oc-action{
+    width:100%;padding:12px;border:none;border-radius:10px;font-family:inherit;
+    font-weight:900;font-size:14px;cursor:pointer;color:#1a1200;
+  }
+  .oc-action.new-action{background:var(--new);color:#fff;}
+  .oc-action.cooking-action{background:var(--cooking);}
+  .oc-action.ready-action{background:var(--ready);}
+  .col-empty{color:var(--muted);font-size:14px;text-align:center;padding:30px 10px;border:1px dashed var(--line);border-radius:12px;}
+
+  @media (max-width:820px){ .board{grid-template-columns:1fr;} }
+  .hidden{display:none;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark">🔥</div>
+    <div>
+      <h1>فروج العياش</h1>
+      <div class="sub">لوحة الطلبات — الكاشير والمطبخ</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span id="connStatus" class="conn-wait">جارٍ الاتصال...</span>
+    <div class="tabs">
+      <button class="tab active" id="tabCashier">الكاشير</button>
+      <button class="tab" id="tabKitchen">شاشة المطبخ</button>
+    </div>
+  </div>
+</header>
+
+<section id="cashier">
+  <div class="row">
+    <div class="field">
+      <label>رقم الطاولة / الهاتف</label>
+      <input id="tableInput" placeholder="مثال: طاولة 4 أو توصيل">
+    </div>
+  </div>
+
+  <div class="cat">فروج عالفحم</div>
+  <div class="menu-grid" data-cat="فروج عالفحم">
+    <div class="menu-item" data-name="فروج مشوي عالفحم" data-price="16000">فروج مشوي عالفحم<span class="price">16000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="نصف فروج مشوي عالفحم" data-price="9000">نصف فروج مشوي عالفحم<span class="price">9000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="فروج مشوي عالفحم مع تمن" data-price="18000">فروج مع تمن<span class="price">18000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="نصف فروج مشوي عالفحم مع تمن" data-price="10000">نصف فروج مع تمن<span class="price">10000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="وجبة أجنحة" data-price="8000">وجبة أجنحة<span class="price">8000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="درامستيك عصا الطبل" data-price="8000">درامستيك<span class="price">8000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="صحن ريزو" data-price="5000">صحن ريزو<span class="price">5000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="رز" data-price="2000">رز<span class="price">2000 د.ع</span><span class="badge">0</span></div>
+  </div>
+
+  <div class="cat">ساندويش</div>
+  <div class="menu-grid" data-cat="ساندويش">
+    <div class="menu-item" data-name="سندويش دجاج كبير" data-price="6000">سندويش كبير<span class="price">6000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="سندويش دجاج صغير" data-price="3500">سندويش صغير<span class="price">3500 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="وجبة سندويش دجاج كبير" data-price="8000">وجبة سندويش كبير<span class="price">8000 د.ع</span><span class="badge">0</span></div>
+  </div>
+
+  <div class="cat">دايت</div>
+  <div class="menu-grid" data-cat="دايت">
+    <div class="menu-item" data-name="وجبة دايت" data-price="9000">وجبة دايت<span class="price">9000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="سندويش دايت + بيبسي دايت" data-price="8000">سندويش دايت + بيبسي دايت<span class="price">8000 د.ع</span><span class="badge">0</span></div>
+  </div>
+
+  <div class="cat">مقبلات وسلطات</div>
+  <div class="menu-grid" data-cat="مقبلات">
+    <div class="menu-item" data-name="صحن بطاطا كبير" data-price="4000">بطاطا كبير<span class="price">4000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="صحن بطاطا صغير" data-price="2000">بطاطا صغير<span class="price">2000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="فتوش" data-price="5000">فتوش<span class="price">5000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="تبولة" data-price="4000">تبولة<span class="price">4000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="صحن حمص" data-price="4000">صحن حمص<span class="price">4000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="سلطة سيزر" data-price="5000">سلطة سيزر<span class="price">5000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="متبل باذنجان" data-price="4000">متبل باذنجان<span class="price">4000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="ورق عنب" data-price="5000">ورق عنب<span class="price">5000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="جاجيك" data-price="4000">جاجيك<span class="price">4000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="صحن مشكل" data-price="5000">صحن مشكل<span class="price">5000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="علبة ثوم" data-price="500">علبة ثوم<span class="price">500 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="علبة حر" data-price="1000">علبة حر<span class="price">1000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="سرفيس (كبس+ثوم+حر)" data-price="2000">سرفيس<span class="price">2000 د.ع</span><span class="badge">0</span></div>
+  </div>
+
+  <div class="cat">مشروبات</div>
+  <div class="menu-grid" data-cat="مشروبات">
+    <div class="menu-item" data-name="مشروبات غازية" data-price="500">مشروبات غازية<span class="price">500 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="مياه صغير" data-price="500">مياه صغير<span class="price">500 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="لبن" data-price="500">لبن<span class="price">500 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="شاي" data-price="500">شاي<span class="price">500 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="لبن فخار" data-price="1000">لبن فخار<span class="price">1000 د.ع</span><span class="badge">0</span></div>
+    <div class="menu-item" data-name="بيبسي ماكينة" data-price="1000">بيبسي ماكينة<span class="price">1000 د.ع</span><span class="badge">0</span></div>
+  </div>
+
+  <div class="cart">
+    <h3>الطلب الحالي</h3>
+    <div id="cartLines"><div class="empty-cart">لا توجد أصناف بعد — اضغط على الأصناف بالأعلى</div></div>
+    <div class="cart-total" id="cartTotal" style="display:none;">
+      <span>المجموع</span><span id="cartTotalValue">0 د.ع</span>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:14px;">
+    <div class="field">
+      <label>ملاحظات (اختياري)</label>
+      <textarea id="notesInput" rows="2" placeholder="مثال: بدون بصل، حار زيادة"></textarea>
+    </div>
+  </div>
+
+  <button class="send-btn" id="sendBtn" disabled>إرسال الطلب للمطبخ</button>
+</section>
+
+<section id="kitchen" class="hidden">
+  <div class="kitchen-top">
+    <div style="color:var(--muted);font-size:13px;">شاشة المطبخ — تحدّث تلقائي لحظي</div>
+    <button class="clear-btn" id="clearDoneBtn">مسح الطلبات المكتملة</button>
+  </div>
+  <div class="board">
+    <div>
+      <div class="col-head col-new"><span class="dot"></span> جديد <span class="col-count" id="countNew">0</span></div>
+      <div class="cards" id="colNew"></div>
+    </div>
+    <div>
+      <div class="col-head col-cooking"><span class="dot"></span> قيد التحضير <span class="col-count" id="countCooking">0</span></div>
+      <div class="cards" id="colCooking"></div>
+    </div>
+    <div>
+      <div class="col-head col-ready"><span class="dot"></span> جاهز للتقديم <span class="col-count" id="countReady">0</span></div>
+      <div class="cards" id="colReady"></div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast">تم إرسال الطلب إلى المطبخ ✓</div>
+
+<script>
+let cart = {};
+let audioCtx = null;
+let knownIds = new Set();
+let firstSnapshot = true;
+let db = null;
+let ordersRef = null;
+
+function unlockAudio(){
+  if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+}
+document.body.addEventListener('click', unlockAudio, {once:true});
+
+function beep(){
+  if(!audioCtx) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'sine'; o.frequency.value = 880;
+  g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + 0.4);
+}
+
+const tabCashier = document.getElementById('tabCashier');
+const tabKitchen = document.getElementById('tabKitchen');
+const cashierView = document.getElementById('cashier');
+const kitchenView = document.getElementById('kitchen');
+
+tabCashier.addEventListener('click', () => {
+  tabCashier.classList.add('active'); tabKitchen.classList.remove('active');
+  cashierView.classList.remove('hidden'); kitchenView.classList.add('hidden');
+});
+tabKitchen.addEventListener('click', () => {
+  tabKitchen.classList.add('active'); tabCashier.classList.remove('active');
+  kitchenView.classList.remove('hidden'); cashierView.classList.add('hidden');
+});
+
+document.querySelectorAll('.menu-item').forEach(el=>{
+  el.addEventListener('click', ()=>{
+    const name = el.dataset.name;
+    const price = Number(el.dataset.price);
+    if(!cart[name]) cart[name] = {qty:0, price};
+    cart[name].qty++;
+    updateBadge(el, cart[name].qty);
+    renderCart();
+  });
+});
+
+function updateBadge(el, qty){
+  const badge = el.querySelector('.badge');
+  badge.textContent = qty;
+  badge.style.display = qty > 0 ? 'flex' : 'none';
+}
+function syncBadges(){
+  document.querySelectorAll('.menu-item').forEach(el=>{
+    const name = el.dataset.name;
+    const qty = cart[name] ? cart[name].qty : 0;
+    updateBadge(el, qty);
+  });
+}
+
+function renderCart(){
+  const wrap = document.getElementById('cartLines');
+  const totalBox = document.getElementById('cartTotal');
+  const names = Object.keys(cart).filter(n=>cart[n].qty>0);
+  const sendBtn = document.getElementById('sendBtn');
+  if(names.length === 0){
+    wrap.innerHTML = '<div class="empty-cart">لا توجد أصناف بعد — اضغط على الأصناف بالأعلى</div>';
+    sendBtn.disabled = true;
+    totalBox.style.display = 'none';
+    return;
+  }
+  sendBtn.disabled = false;
+  totalBox.style.display = 'flex';
+  let total = 0;
+  wrap.innerHTML = names.map(name => {
+    const line = cart[name];
+    total += line.qty * line.price;
+    return `
+    <div class="cart-line">
+      <span>${name}</span>
+      <div class="qty-btns">
+        <button data-act="dec" data-name="${name}">−</button>
+        <span>${line.qty}</span>
+        <button data-act="inc" data-name="${name}">+</button>
+      </div>
+    </div>
+  `;
+  }).join('');
+  document.getElementById('cartTotalValue').textContent = total.toLocaleString('en-US') + ' د.ع';
+  wrap.querySelectorAll('button').forEach(b=>{
+    b.addEventListener('click', () => {
+      const n = b.dataset.name;
+      if(b.dataset.act === 'inc') cart[n].qty++;
+      else cart[n].qty = Math.max(0, cart[n].qty-1);
+      renderCart();
+      syncBadges();
+    });
+  });
+}
+
+document.getElementById('sendBtn').addEventListener('click', async ()=>{
+  if(!ordersRef){
+    alert('لا يوجد اتصال بقاعدة البيانات حالياً.\nإذا كنت تفتح هذا الملف داخل معاينة Claude، افتحه بدل ذلك مباشرة من متصفح الهاتف (Chrome/Safari) بعد تنزيله.');
+    return;
+  }
+  const table = document.getElementById('tableInput').value.trim() || 'بدون رقم';
+  const notes = document.getElementById('notesInput').value.trim();
+  const items = Object.keys(cart).filter(n=>cart[n].qty>0)
+    .map(n=>({name:n, qty:cart[n].qty, price:cart[n].price}));
+  if(items.length === 0) return;
+  const total = items.reduce((s,i)=> s + i.qty*i.price, 0);
+
+  const sendBtn = document.getElementById('sendBtn');
+  sendBtn.disabled = true; sendBtn.textContent = 'جارٍ الإرسال...';
+
+  try{
+    await ordersRef.add({
+      table, items, notes, total,
+      status: 'new',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    cart = {};
+    renderCart();
+    syncBadges();
+    document.getElementById('tableInput').value = '';
+    document.getElementById('notesInput').value = '';
+    const toast = document.getElementById('toast');
+    toast.style.display = 'block';
+    setTimeout(()=> toast.style.display='none', 2200);
+  }catch(err){
+    alert('تعذر إرسال الطلب: ' + err.message + '\n\nتأكد أن Firestore Rules تسمح بالكتابة على مجموعة orders.');
+  }finally{
+    sendBtn.textContent = 'إرسال الطلب للمطبخ';
+    sendBtn.disabled = false;
+  }
+});
+
+function timeAgoLabel(ts){
+  if(!ts) return 'الآن';
+  const mins = Math.floor((Date.now()-ts.toDate().getTime())/60000);
+  return mins <= 0 ? 'الآن' : `منذ ${mins} د`;
+}
+function timerAttr(ts){
+  if(!ts) return '';
+  const mins = (Date.now()-ts.toDate().getTime())/60000;
+  if(mins < 5) return '';
+  if(mins < 12) return 'style="background:var(--cooking);color:#2b1900;"';
+  return 'style="background:var(--new);color:#fff;"';
+}
+
+function orderCardHTML(o){
+  const itemsHTML = o.items.map(i=>`<li><span>${i.name}</span><span>×${i.qty}</span></li>`).join('');
+  const notesHTML = o.notes ? `<div class="oc-notes">📝 ${o.notes}</div>` : '';
+  let actionHTML = '';
+  if(o.status === 'new') actionHTML = `<button class="oc-action new-action" data-id="${o.id}" data-next="cooking">بدء التحضير</button>`;
+  else if(o.status === 'cooking') actionHTML = `<button class="oc-action cooking-action" data-id="${o.id}" data-next="ready">جاهز ✓</button>`;
+  else actionHTML = `<button class="oc-action ready-action" data-id="${o.id}" data-next="done">تم التسليم</button>`;
+
+  return `
+    <div class="order-card ${o.status}">
+      <div class="oc-top">
+        <div class="oc-table">${o.table}</div>
+        <div class="oc-timer" ${timerAttr(o.createdAt)}>${timeAgoLabel(o.createdAt)}</div>
+      </div>
+      <ul class="oc-items">${itemsHTML}</ul>
+      ${notesHTML}
+      ${actionHTML}
+    </div>
+  `;
+}
+
+function renderKitchen(orders){
+  const byStatus = {new:[], cooking:[], ready:[]};
+  orders.forEach(o=> byStatus[o.status] && byStatus[o.status].push(o));
+
+  document.getElementById('countNew').textContent = byStatus.new.length;
+  document.getElementById('countCooking').textContent = byStatus.cooking.length;
+  document.getElementById('countReady').textContent = byStatus.ready.length;
+
+  const sortFn = (a,b)=> (a.createdAt?.toMillis?.()||0) - (b.createdAt?.toMillis?.()||0);
+
+  document.getElementById('colNew').innerHTML = byStatus.new.length
+    ? byStatus.new.sort(sortFn).map(orderCardHTML).join('')
+    : '<div class="col-empty">لا طلبات جديدة</div>';
+  document.getElementById('colCooking').innerHTML = byStatus.cooking.length
+    ? byStatus.cooking.sort(sortFn).map(orderCardHTML).join('')
+    : '<div class="col-empty">لا شيء قيد التحضير</div>';
+  document.getElementById('colReady').innerHTML = byStatus.ready.length
+    ? byStatus.ready.sort(sortFn).map(orderCardHTML).join('')
+    : '<div class="col-empty">لا طلبات جاهزة</div>';
+
+  document.querySelectorAll('.oc-action').forEach(btn=>{
+    btn.addEventListener('click', () => {
+      ordersRef.doc(btn.dataset.id).update({status: btn.dataset.next});
+    });
+  });
+}
+
+document.getElementById('clearDoneBtn').addEventListener('click', async ()=>{
+  if(!ordersRef) return;
+  const snap = await ordersRef.where('status','==','done').get();
+  const batch = db.batch();
+  snap.forEach(doc=> batch.delete(doc.ref));
+  await batch.commit();
+});
+
+const connStatus = document.getElementById('connStatus');
+
+// ---------- Firebase init (isolated: a failure here never breaks the UI above) ----------
+try{
+  const firebaseConfig = {
+    apiKey: "AIzaSyDJZIGKSlfvSeDaAPD0xafX4WpHBGwdmHg",
+    authDomain: "farog-425f5.firebaseapp.com",
+    projectId: "farog-425f5",
+    storageBucket: "farog-425f5.firebasestorage.app",
+    messagingSenderId: "67253675940",
+    appId: "1:67253675940:web:8b16aba7d07108017c0331"
+  };
+
+  if(typeof firebase === 'undefined'){
+    throw new Error('مكتبة Firebase لم تُحمّل — على الأغلب لأن هذا الملف يُعرض داخل معاينة محدودة الصلاحيات. افتحه مباشرة من متصفح الهاتف.');
+  }
+
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+  ordersRef = db.collection('orders');
+
+  ordersRef.onSnapshot(snapshot=>{
+    connStatus.textContent = 'متصل ●';
+    connStatus.className = 'conn-ok';
+
+    const orders = [];
+    snapshot.forEach(doc=>{
+      orders.push({id: doc.id, ...doc.data()});
+    });
+
+    if(!firstSnapshot && !kitchenView.classList.contains('hidden')){
+      const newOnes = orders.filter(o => o.status==='new' && !knownIds.has(o.id));
+      if(newOnes.length) beep();
+    }
+    orders.forEach(o=>knownIds.add(o.id));
+    firstSnapshot = false;
+
+    const active = orders.filter(o=>o.status !== 'done');
+    renderKitchen(active);
+  }, err=>{
+    connStatus.textContent = 'خطأ اتصال — راجع Firestore Rules';
+    connStatus.className = 'conn-bad';
+    console.error(err);
+  });
+}catch(err){
+  connStatus.textContent = 'غير متصل — افتحه من المتصفح مباشرة';
+  connStatus.className = 'conn-bad';
+  console.error(err);
+}
+
+renderCart();
+</script>
+</body>
+</html>
